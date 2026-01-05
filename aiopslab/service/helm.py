@@ -3,9 +3,16 @@
 
 """Interface for helm operations"""
 
+import os
 import subprocess
 
 from aiopslab.service.kubectl import KubeCtl
+
+
+def _get_kube_context() -> str:
+    """Get the Kubernetes context from AIOPSLAB_CLUSTER env var."""
+    cluster_env = os.environ.get('AIOPSLAB_CLUSTER', 'kind')
+    return f"kind-{cluster_env}"
 
 
 class Helm:
@@ -29,6 +36,8 @@ class Helm:
         extra_args = args.get("extra_args")
         remote_chart = args.get("remote_chart", False)
 
+        context = _get_kube_context()
+
         if not remote_chart:
             # Install dependencies for chart before installation
             dependency_command = f"helm dependency update {chart_path}"
@@ -40,7 +49,7 @@ class Helm:
             )
             dependency_output, dependency_error = dependency_process.communicate()
 
-        command = f"helm install {release_name} {chart_path} -n {namespace} --create-namespace"
+        command = f"helm install {release_name} {chart_path} -n {namespace} --create-namespace --kube-context {context}"
 
         if version:
             command += f" --version {version}"
@@ -67,12 +76,13 @@ class Helm:
         print("== Helm Uninstall ==")
         release_name = args.get("release_name")
         namespace = args.get("namespace")
+        context = _get_kube_context()
 
         if not Helm.exists_release(release_name, namespace):
             print(f"Release {release_name} does not exist. Skipping uninstall.")
             return
 
-        command = f"helm uninstall {release_name} -n {namespace}"
+        command = f"helm uninstall {release_name} -n {namespace} --kube-context {context}"
         process = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE)
         output, error = process.communicate()
 
@@ -92,7 +102,8 @@ class Helm:
         Returns:
             bool: True if release exists
         """
-        command = f"helm list -n {namespace}"
+        context = _get_kube_context()
+        command = f"helm list -n {namespace} --kube-context {context}"
         process = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE)
         output, error = process.communicate()
 
@@ -140,6 +151,7 @@ class Helm:
         namespace = args.get("namespace")
         values_file = args.get("values_file")
         set_values = args.get("set_values", {})
+        context = _get_kube_context()
 
         command = [
             "helm",
@@ -148,6 +160,8 @@ class Helm:
             chart_path,
             "-n",
             namespace,
+            "--kube-context",
+            context,
             "-f",
             values_file,
         ]
@@ -190,25 +204,28 @@ class Helm:
             print(f"Helm repo {name} added successfully: {output.decode('utf-8')}")
 
     @staticmethod
-    def status(release_name: str, namespace: str) -> str:
+    def status(**args) -> str:
         """Get the status of a Helm release.
-        
+
         Args:
             release_name (str): Name of the release.
             namespace (str): Namespace of the release.
-        
+
         Returns:
             str: Status output from Helm.
-        
+
         Raises:
             ValueError: If either parameter is missing.
             Exception: If the helm status command fails.
         """
+        release_name = args.get("release_name")
+        namespace = args.get("namespace")
 
         if not release_name or not namespace:
             raise ValueError("Both release_name and namespace must be provided")
 
-        command = f"helm status {release_name} -n {namespace}"
+        context = _get_kube_context()
+        command = f"helm status {release_name} -n {namespace} --kube-context {context}"
         process = subprocess.Popen(
             command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
         )

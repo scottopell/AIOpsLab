@@ -18,12 +18,12 @@ class KubeCtl:
         """Initialize the KubeCtl object and load the Kubernetes configuration."""
 
         import os
-        
+
         # Support parallel execution via AIOPSLAB_CLUSTER environment variable
         cluster_env = os.environ.get('AIOPSLAB_CLUSTER', 'kind')
-        context = f"kind-{cluster_env}"
-        config.load_kube_config(context=context)
-        
+        self.context = f"kind-{cluster_env}"
+        config.load_kube_config(context=self.context)
+
         self.core_v1_api = client.CoreV1Api()
         self.apps_v1_api = client.AppsV1Api()
 
@@ -262,7 +262,17 @@ class KubeCtl:
                 print(f"Error checking/creating namespace '{namespace}': {e}")
 
     def exec_command(self, command: str, input_data=None):
-        """Execute an arbitrary kubectl command."""
+        """Execute an arbitrary kubectl command.
+
+        Automatically injects --context to ensure kubectl commands target
+        the correct cluster when AIOPSLAB_CLUSTER is set.
+        """
+        # Inject --context for kubectl commands to ensure consistency
+        # with the Python kubernetes client configuration
+        if command.strip().startswith("kubectl "):
+            # Insert --context right after 'kubectl'
+            command = command.replace("kubectl ", f"kubectl --context {self.context} ", 1)
+
         if input_data is not None:
             input_data = input_data.encode("utf-8")
         try:
@@ -272,11 +282,6 @@ class KubeCtl:
             return out.stdout.decode("utf-8")
         except subprocess.CalledProcessError as e:
             return e.stderr.decode("utf-8")
-
-        # if out.stderr:
-        #     return out.stderr.decode("utf-8")
-        # else:
-        #     return out.stdout.decode("utf-8")
 
     def get_node_architectures(self):
         """Return a set of CPU architectures from all nodes in the cluster."""
