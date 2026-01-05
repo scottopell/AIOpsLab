@@ -11,8 +11,12 @@ BASE_DIR = Path(__file__).resolve().parent
 BASE_PARENT_DIR = Path(__file__).resolve().parent.parent
 config = Config(BASE_DIR / "config.yml")
 
-# Targe microservice and its utilities directories
-TARGET_MICROSERVICES = BASE_PARENT_DIR / "aiopslab-applications"
+# Target microservice and its utilities directories
+# Allow override via AIOPSLAB_APPLICATIONS env var for non-editable installs
+TARGET_MICROSERVICES = Path(os.environ.get(
+    "AIOPSLAB_APPLICATIONS",
+    str(BASE_PARENT_DIR / "aiopslab-applications")
+))
 
 # Data directories
 DATA_DIR = BASE_DIR / config.get("data_dir")
