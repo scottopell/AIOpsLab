@@ -3,10 +3,17 @@
 
 """Interface to the wrk workload generator."""
 
+import os
 from kubernetes import client, config
 from aiopslab.paths import BASE_DIR
 import yaml
 import time
+
+
+def _get_kube_context() -> str:
+    """Get the Kubernetes context from AIOPSLAB_CLUSTER env var."""
+    cluster_env = os.environ.get('AIOPSLAB_CLUSTER', 'kind')
+    return f"kind-{cluster_env}"
 
 
 class Wrk:
@@ -18,7 +25,7 @@ class Wrk:
         self.threads = threads
         self.latency = latency
 
-        config.load_kube_config()
+        config.load_kube_config(context=_get_kube_context())
     
     def create_configmap(self, name, namespace, payload_script_path):
         with open(payload_script_path, "r") as script_file:
